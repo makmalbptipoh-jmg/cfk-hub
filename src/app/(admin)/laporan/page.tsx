@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { akhirBulan, HARI } from '@/lib/utils'
 import { CariPelajar, type PelajarCarian } from '@/components/pelajar/CariPelajar'
 import { LaporanKelasKlient } from './_components/LaporanKelasKlient'
+import { LaporanPukalKlient } from './_components/LaporanPukalKlient'
 import { toast } from '@/lib/stores/toast-store'
 import {
   WARNA_PROGRES, petaProgresPelajar, statusSubtajuk,
@@ -325,6 +326,9 @@ export default function LaporanPage() {
           Jana laporan kehadiran — per kelas (cawangan + hari, harian atau bulanan) atau per pelajar, dalam format PDF/Excel
         </p>
       </div>
+
+      {/* Laporan Tahunan Semua Pelajar Aktif (satu butang) */}
+      <LaporanPukalKlient />
 
       {/* Laporan Per Kelas (PDF + Excel) */}
       <LaporanKelasKlient />
