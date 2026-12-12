@@ -4,6 +4,10 @@
 
 ## ⚡ SESI 26 (12 Disember 2026)
 
+### Laporan tahunan — PDF berasingan setiap pelajar (ZIP) (DEPLOY PRODUCTION via PR #32; typecheck+lint LULUS; ujian ZIP contoh LULUS; TIADA SQL; BELUM diuji browser)
+Branch `feat/laporan-pdf-berasingan` (dari `main`). Keperluan user: asingkan laporan setiap pelajar. Cadangan muat naik ke Google Drive DIBATALKAN user ("xperlu simpan GD").
+- Butang kedua **PDF Berasingan Setiap Pelajar (ZIP)** dalam kad Laporan Tahunan di `/laporan` → `Laporan_Pelajar_{tahun}.zip`: `00 Ringkasan {tahun}.pdf` + `{cawangan}/{nama}.pdf` (sama nama → ` (2)`). Jana di browser (`LaporanPDF` setiap pelajar, progres N/jumlah), ZIP via **`fflate`** (dependency baharu eksplisit; level 0 sebab PDF sudah dimampat).
+
 ### Laporan Tahunan Semua Pelajar Aktif — satu butang (DEPLOY PRODUCTION via PR #31; typecheck+lint LULUS; render PDF contoh LULUS; TIADA SQL; BELUM diuji browser)
 Branch `feat/laporan-pukal-tahunan` (dari `main`). Keperluan user: satu butang muat turun PDF laporan keseluruhan setiap pelajar aktif sepanjang tahun.
 - **Baharu:** kad "Laporan Tahunan Semua Pelajar Aktif" di atas `/laporan` (`_components/LaporanPukalKlient.tsx`) — pilih tahun (semasa / 2 tahun lepas) + butang **Muat Turun Laporan {tahun} (PDF)**, papar progres. Satu fail `Laporan_Tahunan_Pelajar_Aktif_{tahun}.pdf`: muka 1 = jadual ringkasan semua pelajar (bil, nama, cawangan, hadir/T.hadir/cuti, %, bulan yuran tertunggak; susun cawangan→nama), diikuti laporan penuh setiap pelajar (format sama mod Keseluruhan, bulan Jan→Dis tahun dipilih).
