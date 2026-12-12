@@ -4,7 +4,14 @@
 
 ## ⚡ SESI 26 (12 Disember 2026)
 
-### Baiki rekod kehadiran tertimpa (pelajar lintas-cawangan) + ringkaskan menu jurulatih (typecheck+lint LULUS; TIADA SQL; BELUM commit/deploy, BELUM diuji browser)
+### Laporan Tahunan Semua Pelajar Aktif — satu butang (DEPLOY PRODUCTION via PR #31; typecheck+lint LULUS; render PDF contoh LULUS; TIADA SQL; BELUM diuji browser)
+Branch `feat/laporan-pukal-tahunan` (dari `main`). Keperluan user: satu butang muat turun PDF laporan keseluruhan setiap pelajar aktif sepanjang tahun.
+- **Baharu:** kad "Laporan Tahunan Semua Pelajar Aktif" di atas `/laporan` (`_components/LaporanPukalKlient.tsx`) — pilih tahun (semasa / 2 tahun lepas) + butang **Muat Turun Laporan {tahun} (PDF)**, papar progres. Satu fail `Laporan_Tahunan_Pelajar_Aktif_{tahun}.pdf`: muka 1 = jadual ringkasan semua pelajar (bil, nama, cawangan, hadir/T.hadir/cuti, %, bulan yuran tertunggak; susun cawangan→nama), diikuti laporan penuh setiap pelajar (format sama mod Keseluruhan, bulan Jan→Dis tahun dipilih).
+- `src/lib/laporanPukal.ts` — `janaDataLaporanPukal()` tarik data secara pukal (pelajar Aktif, kehadiran+resit tahun itu, silibus wajib, pertandingan dalam tahun) dengan **paginasi 1000 baris** (had Supabase). `LaporanPDF.tsx` dipecah: `HalamanLaporan` (Page) boleh guna semula + `LaporanPDF` (Document) kekal API sama. `src/components/pdf/LaporanPukalPDF.tsx` baharu.
+- Nota: silibus = status semasa (bukan snapshot akhir tahun); pertandingan & rating dikira dari pertandingan dalam tahun dipilih sahaja.
+- **Ujian (Vercel preview):** /laporan → pilih tahun → Muat Turun → semak muka ringkasan + bil. pelajar = bil. aktif; buka beberapa pelajar, banding dgn laporan per-pelajar mod Keseluruhan; ukur masa jana.
+
+### Baiki rekod kehadiran tertimpa (pelajar lintas-cawangan) + ringkaskan menu jurulatih (DEPLOY PRODUCTION via PR #30 → `main` 0c28d28; CI typecheck+test+build LULUS; TIADA SQL; BELUM diuji browser)
 Branch `fix/kehadiran-timpa-silang-cawangan` (dari `main`). Aduan jurulatih: rekod kehadiran tertimpa bila pelajar cawangan A hadir di cawangan B.
 - **Punca:** `JurulatihKehadiranKlient` mula `toggles` dari SEMUA rekod hari ini, dan `binaRecords` hantar SEMUA pelajar bertanda dalam senarai → rekod cawangan lain (pra-tanda) dihantar semula dgn `cawangan_sesi_id` = chip semasa (atau cawangan daftar bila chip Semua/Personal). Dialog amaran ada tapi semua-atau-tiada, jadi jurulatih tekan "Ya, timpa" utk simpan pelajar sendiri. Snapshot `sesiSedia` juga lapuk (dimuat semasa buka halaman) → tiada amaran jika cawangan lain simpan kemudian.
 - **Baiki:** (1) hanya pelajar yang DITEKAN dalam sesi ini dihantar (`diubah` Set); (2) sebelum simpan, tarik rekod TERKINI dari server utk semak konflik; (3) kad pelajar papar "Sudah direkod {status} di {cawangan}" bila rekod hari ini wujud di cawangan lain; (4) kiraan butang Simpan = bil. perubahan.

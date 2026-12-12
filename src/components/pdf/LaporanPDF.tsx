@@ -207,7 +207,20 @@ function hariSingkat(dateStr: string) {
   return HARI_SINGKAT[d.getDay()]
 }
 
-export function LaporanPDF({
+export type PropsLaporanPDF = Props
+
+export function LaporanPDF(props: Props) {
+  const labelTempoh = props.tempoh ?? `${props.bulan} ${props.tahun}`
+  return (
+    <Document title={`Laporan Kehadiran — ${props.nama_pelajar} — ${labelTempoh}`} author="CFK HUB">
+      <HalamanLaporan {...props} />
+    </Document>
+  )
+}
+
+// Satu halaman (boleh melimpah ke beberapa muka) laporan seorang pelajar —
+// diguna oleh LaporanPDF (seorang) dan LaporanPukalPDF (semua pelajar aktif)
+export function HalamanLaporan({
   nama_pelajar, cawangan, jenis_kelas,
   bulan, tahun, rekod,
   jumlahHadir, jumlahTidakHadir, jumlahCuti,
@@ -217,7 +230,6 @@ export function LaporanPDF({
   const labelTempoh = tempoh ?? `${bulan} ${tahun}`
   const tertunggak = ringkasanBulan ? ringkasanBulan.filter((m) => m.perluBayar) : []
   return (
-    <Document title={`Laporan Kehadiran — ${nama_pelajar} — ${labelTempoh}`} author="CFK HUB">
       <Page size="A4" style={s.page}>
         {/* Header */}
         <View style={s.header}>
@@ -434,6 +446,5 @@ export function LaporanPDF({
           </Text>
         </View>
       </Page>
-    </Document>
   )
 }
