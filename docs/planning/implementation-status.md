@@ -1,6 +1,17 @@
 # Status Pelaksanaan — CFK HUB
 
-**Dikemaskini:** 14 November 2026 (Sesi 25)
+**Dikemaskini:** 12 Disember 2026 (Sesi 26)
+
+## ⚡ SESI 26 (12 Disember 2026)
+
+### Baiki rekod kehadiran tertimpa (pelajar lintas-cawangan) + ringkaskan menu jurulatih (typecheck+lint LULUS; TIADA SQL; BELUM commit/deploy, BELUM diuji browser)
+Branch `fix/kehadiran-timpa-silang-cawangan` (dari `main`). Aduan jurulatih: rekod kehadiran tertimpa bila pelajar cawangan A hadir di cawangan B.
+- **Punca:** `JurulatihKehadiranKlient` mula `toggles` dari SEMUA rekod hari ini, dan `binaRecords` hantar SEMUA pelajar bertanda dalam senarai → rekod cawangan lain (pra-tanda) dihantar semula dgn `cawangan_sesi_id` = chip semasa (atau cawangan daftar bila chip Semua/Personal). Dialog amaran ada tapi semua-atau-tiada, jadi jurulatih tekan "Ya, timpa" utk simpan pelajar sendiri. Snapshot `sesiSedia` juga lapuk (dimuat semasa buka halaman) → tiada amaran jika cawangan lain simpan kemudian.
+- **Baiki:** (1) hanya pelajar yang DITEKAN dalam sesi ini dihantar (`diubah` Set); (2) sebelum simpan, tarik rekod TERKINI dari server utk semak konflik; (3) kad pelajar papar "Sudah direkod {status} di {cawangan}" bila rekod hari ini wujud di cawangan lain; (4) kiraan butang Simpan = bil. perubahan.
+- **Senarai semakan jurulatih:** butang "Lihat Senarai Direkod Hari Ini (N)" di halaman Rekod Kehadiran → panel nama pelajar yang SUDAH disimpan, dikumpul ikut kelas (cawangan sesi), bernombor, status bukan-Hadir ditanda; ikut chip cawangan (chip spesifik = kelas itu sahaja); butang Muat semula tarik rekod terkini (termasuk simpanan jurulatih lain).
+- **Menu jurulatih diringkaskan** (`BottomTabBar.tsx`): hanya **Kehadiran Pelajar** + **Kehadiran Saya** + Keluar. Menu Lagi (Penggredan, Pelan Sesi, Panduan Aktiviti, Jadual Little Pawn, Makluman), Silibus, Tanding, Dashboard dibuang dari nav — route masih wujud (boleh capai via URL). Admin (Sidebar) tak berubah.
+- **Ujian (Vercel preview):** jurulatih cawangan B cari pelajar cawangan A → Hadir → Simpan; login jurulatih A → pelajar itu papar "Sudah direkod Hadir di B"; tanda pelajar lain di A → Simpan → rekod pelajar B kekal di B. Bottom bar jurulatih tinggal 2 tab + Keluar. Panel Senarai Direkod papar nama ikut kelas + Muat semula.
+
 
 ## ⚡ SESI 25 (14 November 2026)
 
