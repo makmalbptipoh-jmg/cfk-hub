@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { CheckCircle2, UserMinus, Search, X, UserPlus } from 'lucide-react'
+import { CheckCircle2, UserMinus, Search, X, UserPlus, ListChecks, RefreshCw } from 'lucide-react'
 import { toast } from '@/lib/stores/toast-store'
 import { DialogSah } from '@/components/ui/DialogSah'
 
@@ -49,6 +49,15 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
   const [menyahaktif, setMenyahaktif] = useState<string | null>(null)
   // Senarai perubahan yang akan menimpa rekod hari ini — bukan null = dialog terbuka
   const [amaranTimpa, setAmaranTimpa] = useState<string[] | null>(null)
+  // Rekod hari ini yang diketahui (snapshot server, disegar semula setiap kali simpan)
+  const [sedia, setSedia] = useState(sesiSedia)
+  // Pelajar yang DITEKAN dalam sesi ini — hanya mereka dihantar semasa simpan.
+  // Rekod sedia ada (cth. dari cawangan lain) yang tidak disentuh TIDAK dihantar
+  // semula, supaya tak ditimpa dengan cawangan chip semasa.
+  const [diubah, setDiubah] = useState<Set<string>>(() => new Set())
+  // Panel semakan — senarai nama yang SUDAH disimpan hari ini, ikut kelas
+  const [paparSenarai, setPaparSenarai] = useState(false)
+  const [memuatSenarai, setMemuatSenarai] = useState(false)
 
   const tarikhPapar = new Date(tarikhHariIni + 'T00:00:00').toLocaleDateString('ms-MY', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -119,6 +128,7 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
       ...prev,
       [pelajarId]: prev[pelajarId] === status ? null : status,
     }))
+    setDiubah((prev) => new Set(prev).add(pelajarId))
     setBerjaya(false)
   }
 
@@ -126,7 +136,7 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
     // Chip Personal bukan cawangan sebenar — guna cawangan daftar pelajar
     const cawanganSesiId = cawanganChip && cawanganChip !== CHIP_PERSONAL ? cawanganChip : null
     return senaraiFiltred
-      .filter((p) => toggles[p.id] != null)
+      .filter((p) => diubah.has(p.id) && toggles[p.id] != null)
       .map((p) => ({
         pelajar_id: p.id,
         tarikh: tarikhHariIni,
@@ -140,18 +150,37 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
   // Kehadiran guna upsert (pelajar_id, tarikh) — simpanan kedua MENIMPA yang
   // pertama tanpa sebarang tanda. Paling bahaya: cawangan sesi bertukar, jadi
   // sesi itu terkira pada cawangan lain dalam Laporan Kelas.
-  const cubaSimpan = () => {
+  const cubaSimpan = async () => {
     setRalat(null)
     setBerjaya(false)
     const records = binaRecords()
     if (records.length === 0) {
-      setRalat('Tiada rekod dipilih. Sila tandakan sekurang-kurangnya seorang pelajar.')
+      setRalat('Tiada perubahan untuk disimpan. Sila tandakan sekurang-kurangnya seorang pelajar.')
       return
     }
+    // Semak rekod TERKINI dari server — snapshot semasa halaman dibuka mungkin
+    // lapuk (jurulatih cawangan lain mungkin baru simpan pelajar yang sama).
+    setLoading(true)
+    const { data: terkini, error: errSemak } = await createClient()
+      .from('kehadiran')
+      .select('pelajar_id, status, cawangan_sesi_id')
+      .eq('tarikh', tarikhHariIni)
+      .in('pelajar_id', records.map((r) => r.pelajar_id))
+    setLoading(false)
+    if (errSemak) {
+      setRalat('Gagal semak rekod sedia ada. Sila cuba lagi.')
+      return
+    }
+    const sediaTerkini = { ...sedia }
+    for (const r of terkini ?? []) {
+      sediaTerkini[r.pelajar_id] = { status: r.status, cawangan_sesi_id: r.cawangan_sesi_id }
+    }
+    setSedia(sediaTerkini)
+
     const namaCawangan = (id: string | null) => cawangan.find((c) => c.id === id)?.nama ?? 'tanpa cawangan'
     const konflik: string[] = []
     for (const r of records) {
-      const lama = sesiSedia[r.pelajar_id]
+      const lama = sediaTerkini[r.pelajar_id]
       if (!lama) continue
       const nama = senaraiFiltred.find((p) => p.id === r.pelajar_id)?.nama_penuh ?? 'Pelajar'
       if (lama.cawangan_sesi_id !== r.cawangan_sesi_id) {
@@ -180,12 +209,55 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
       return
     }
 
+    setSedia((prev) => {
+      const n = { ...prev }
+      for (const r of records) n[r.pelajar_id] = { status: r.status, cawangan_sesi_id: r.cawangan_sesi_id }
+      return n
+    })
+    setDiubah(new Set())
     setBerjaya(true)
     setLoading(false)
   }
 
+  // Tarik semula semua rekod hari ini — termasuk yang disimpan jurulatih lain
+  const muatSemulaSenarai = async () => {
+    setMemuatSenarai(true)
+    const { data, error } = await createClient()
+      .from('kehadiran')
+      .select('pelajar_id, status, cawangan_sesi_id')
+      .eq('tarikh', tarikhHariIni)
+    setMemuatSenarai(false)
+    if (error) { toast.error('Gagal muat senarai. Cuba lagi.'); return }
+    const n: typeof sedia = {}
+    for (const r of data ?? []) n[r.pelajar_id] = { status: r.status, cawangan_sesi_id: r.cawangan_sesi_id }
+    setSedia(n)
+  }
+
+  // Kumpul rekod tersimpan ikut kelas (cawangan sesi); chip cawangan spesifik
+  // hadkan kepada kelas itu sahaja
+  const kelasDirekod = useMemo(() => {
+    const namaPelajar = new Map(senarai.map((p) => [p.id, p.nama_penuh]))
+    const kumpulan = new Map<string, { nama: string; status: string }[]>()
+    for (const [id, r] of Object.entries(sedia)) {
+      const kunci = r.cawangan_sesi_id ?? ''
+      if (cawanganSpesifik && kunci !== cawanganChip) continue
+      const baris = kumpulan.get(kunci) ?? []
+      baris.push({ nama: namaPelajar.get(id) ?? '(pelajar tidak aktif)', status: r.status })
+      kumpulan.set(kunci, baris)
+    }
+    return [...kumpulan.entries()]
+      .map(([id, baris]) => ({
+        id,
+        nama: cawangan.find((c) => c.id === id)?.nama ?? 'Cawangan lain',
+        baris: baris.sort((a, b) => a.nama.localeCompare(b.nama)),
+      }))
+      .sort((a, b) => a.nama.localeCompare(b.nama))
+  }, [sedia, senarai, cawangan, cawanganSpesifik, cawanganChip])
+  const jumlahDirekod = kelasDirekod.reduce((n, k) => n + k.baris.length, 0)
+
   const jumlahDitanda = senaraiFiltred.filter((p) => toggles[p.id] != null).length
   const jumlahHadir = senaraiFiltred.filter((p) => toggles[p.id] === 'Hadir').length
+  const jumlahDiubah = senaraiFiltred.filter((p) => diubah.has(p.id) && toggles[p.id] != null).length
 
   const warnaToggle = {
     Hadir: { aktif: { bg: 'var(--hadir-bg)', border: 'var(--hadir-text)', color: 'var(--hadir-text)' }, pasif: {} },
@@ -195,6 +267,13 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
 
   const kadPelajar = (p: Pelajar) => {
     const status = toggles[p.id] ?? null
+    // Rekod hari ini sudah wujud di cawangan LAIN dari chip semasa — beri tahu
+    // jurulatih supaya tak tertimpa tanpa sedar
+    const lama = sedia[p.id]
+    const sesiChip = cawanganSpesifik ? cawanganChip : p.cawangan_daftar_id
+    const direkodLain = lama && lama.cawangan_sesi_id !== sesiChip
+      ? `Sudah direkod ${lama.status} di ${cawangan.find((c) => c.id === lama.cawangan_sesi_id)?.nama ?? 'cawangan lain'}`
+      : null
     return (
       <div key={p.id} style={{
         background: 'var(--card)', border: '1px solid var(--border)',
@@ -214,6 +293,11 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
             )}
           </div>
           <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '1px' }}>{p.cawangan_nama}</div>
+          {direkodLain && (
+            <div style={{ fontSize: '11px', fontWeight: 600, color: '#92400E', marginTop: '3px' }}>
+              {direkodLain}
+            </div>
+          )}
         </div>
         <div style={{ display: 'flex', gap: '6px' }}>
           {BUTANG_STATUS.map((s) => {
@@ -353,6 +437,70 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
         </div>
       )}
 
+      {/* Semakan — senarai nama tersimpan ikut kelas */}
+      <button
+        onClick={() => setPaparSenarai((v) => !v)}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+          padding: '9px 12px', marginBottom: '12px',
+          borderRadius: '12px', border: '1.5px solid var(--border)',
+          background: paparSenarai ? 'var(--hadir-bg)' : 'var(--card)',
+          color: paparSenarai ? 'var(--hadir-text)' : 'var(--text)',
+          fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+        }}
+      >
+        <ListChecks size={15} />
+        {paparSenarai ? 'Tutup Senarai Direkod' : `Lihat Senarai Direkod Hari Ini (${jumlahDirekod})`}
+      </button>
+
+      {paparSenarai && (
+        <div style={{
+          background: 'var(--card)', border: '1px solid var(--border)',
+          borderRadius: '14px', padding: '12px 14px', marginBottom: '16px',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text)' }}>
+              Sudah disimpan — {jumlahDirekod} pelajar
+            </span>
+            <button
+              onClick={muatSemulaSenarai}
+              disabled={memuatSenarai}
+              aria-label="Muat semula senarai"
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '4px',
+                padding: '5px 9px', borderRadius: '8px', border: '1px solid var(--border)',
+                background: 'transparent', color: 'var(--text-muted)',
+                fontSize: '11.5px', fontWeight: 600, cursor: memuatSenarai ? 'wait' : 'pointer', fontFamily: 'inherit',
+              }}
+            >
+              <RefreshCw size={12} /> {memuatSenarai ? 'Memuat...' : 'Muat semula'}
+            </button>
+          </div>
+          {kelasDirekod.length === 0 ? (
+            <p style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+              Belum ada rekod disimpan{cawanganSpesifik ? ' untuk kelas ini' : ''} hari ini.
+            </p>
+          ) : kelasDirekod.map((k) => (
+            <div key={k.id} style={{ marginTop: '10px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text)', marginBottom: '4px' }}>
+                {k.nama} · {k.baris.filter((b) => b.status === 'Hadir').length} hadir
+                {k.baris.some((b) => b.status !== 'Hadir') && `, ${k.baris.filter((b) => b.status !== 'Hadir').length} lain`}
+              </div>
+              <ol style={{ margin: 0, paddingLeft: '20px' }}>
+                {k.baris.map((b, i) => (
+                  <li key={i} style={{ fontSize: '12.5px', color: 'var(--text)', lineHeight: 1.6 }}>
+                    {b.nama}
+                    {b.status !== 'Hadir' && (
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--cuti-text)' }}> ({b.status})</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Ringkasan */}
       <div style={{
         background: 'var(--card)', border: '1px solid var(--border)',
@@ -442,18 +590,18 @@ export function JurulatihKehadiranKlient({ pelajar, cawangan, userId, tarikhHari
         )}
         <button
           onClick={cubaSimpan}
-          disabled={loading || jumlahDitanda === 0}
+          disabled={loading || jumlahDiubah === 0}
           style={{
             width: '100%', padding: '13px',
-            background: loading || jumlahDitanda === 0 ? '#94A3B8' : 'var(--accent)',
+            background: loading || jumlahDiubah === 0 ? '#94A3B8' : 'var(--accent)',
             border: 'none', borderRadius: '12px',
             fontSize: '14px', fontWeight: 700,
             color: 'var(--accent-text)',
-            cursor: loading || jumlahDitanda === 0 ? 'not-allowed' : 'pointer',
+            cursor: loading || jumlahDiubah === 0 ? 'not-allowed' : 'pointer',
             fontFamily: 'inherit',
           }}
         >
-          {loading ? 'Menyimpan...' : `Simpan Rekod Kehadiran (${jumlahDitanda})`}
+          {loading ? 'Menyimpan...' : `Simpan Rekod Kehadiran (${jumlahDiubah})`}
         </button>
       </div>
 
